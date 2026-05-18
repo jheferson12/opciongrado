@@ -451,7 +451,7 @@
                 <span id="email-display"></span>
             </div>
 
-            <form onsubmit="return validatePasswords()">
+            <form onsubmit="validatePasswords(event)">
 
                 <div class="field" style="margin-bottom: 0.4rem;">
                     <input
@@ -590,33 +590,52 @@
         document.getElementById('dot2').classList.remove('active');
     }
 
-    function validatePasswords() {
-        const p1 = document.getElementById('new_password').value;
-        const p2 = document.getElementById('confirm_password').value;
-        const err = document.getElementById('pass-error');
+    async function validatePasswords(e) {
+    // 1. Detiene por completo la recarga automática del formulario
+    if (e) e.preventDefault(); 
 
-        if (!p1 || !p2) {
-            err.textContent = 'Por favor completa ambos campos.';
-            err.classList.add('visible');
-            return false;
-        }
+    const p1 = document.getElementById('new_password').value;
+    const p2 = document.getElementById('confirm_password').value;
+    const email = document.getElementById('email-hidden').value;
+    const err = document.getElementById('pass-error');
 
-        if (p1 !== p2) {
-            err.textContent = 'Las contraseñas no coinciden.';
-            err.classList.add('visible');
-            return false;
-        }
-
-        err.classList.remove('visible');
-
-        showToast('Su contraseña ha sido cambiada con éxito', 'success', 1800);
-
-        setTimeout(() => {
-            window.location.href = 'index2.html';
-        }, 1600);
-
-        return false;
+    if (!p1 || !p2) {
+        err.textContent = 'Por favor completa ambos campos.';
+        err.classList.add('visible');
+        return;
     }
+
+    if (p1 !== p2) {
+        err.textContent = 'Las contraseñas no coinciden.';
+        err.classList.add('visible');
+        return;
+    }
+
+    err.classList.remove('visible');
+
+    try {
+        const res = await fetch("http://127.0.0.1:8000/auth/reset-password", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: email, new_password: p1 })
+        });
+
+        if (res.ok) {
+            // Muestra el Toast por 2 segundos enteros
+            showToast(' Contraseña cambiada con éxito', 'success', 2000);
+            
+            // Redirige exactamente cuando el Toast termine
+            setTimeout(() => { 
+                window.location.href = 'index2.html'; 
+            }, 2000);
+        } else {
+            const data = await res.json();
+            showToast(data.detail || 'Error al cambiar la contraseña', 'error');
+        }
+    } catch (error) {
+        showToast('Error conectando con el servidor', 'error');
+    }
+}
 
     function togglePass(id, icon) {
         const input = document.getElementById(id);

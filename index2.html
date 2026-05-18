@@ -200,11 +200,14 @@
     document.getElementById("loginCard").classList.remove("hidden");
     });
     /* =========================
-       FUNCIÓN TOAST
+       FUNCIÓN TOAST (REPARADA PARA CUALQUIER MENSAJE)
     ========================= */
     function showToast(message, type = "success", duration = 3000) {
       const container = document.getElementById("toastContainer");
       if (!container) return;
+ 
+      // 🧹 Borra de inmediato cualquier toast activo antes de meter el nuevo
+      container.innerHTML = ""; 
  
       const icons = { success: "✅", error: "❌", warning: "⚠️", info: "ℹ️" };
  
@@ -247,103 +250,124 @@
       document.getElementById("loginCard").classList.remove("hidden");
     });
  
-    /* =========================
-       LÓGICA DE LOGIN
+    
+      /* =========================
+       LÓGICA DE LOGIN (CORREGIDA Y UNIFICADA)
     ========================= */
-    document.getElementById("loginBtn").addEventListener("click", async () => {
+    document.getElementById("loginBtn").addEventListener("click", async (e) => {
+      e.preventDefault();           // 🛑 Detiene el envío nativo del formulario
+      e.stopImmediatePropagation(); // 🔒 Frena cualquier ejecución duplicada en el mismo instante
+
       const email    = document.getElementById("loginEmail").value.trim();
       const password = document.getElementById("loginPassword").value.trim();
- 
-      // Validaciones
+
       if (!email || !password) {
         showToast("Por favor, completa todos los campos.", "warning");
         return;
       }
- 
+
       if (!/\S+@\S+\.\S+/.test(email)) {
         showToast("Por favor ingresa un correo electrónico válido.", "error");
         return;
       }
- 
+
       try {
         const response = await fetch("http://127.0.0.1:8000/auth/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email, password }),
         });
- 
+
+        // 🎯 EL CAMBIO RADICA AQUÍ:
         if (!response.ok) {
           const errorData = await response.json();
-          showToast(errorData.message || "Correo o contraseña incorrectos.", "error");
+          
+          // Si el estado es 400 (quedan intentos), lo pinta amarillo ("warning")
+          // Si es cualquier otro como 403 (bloqueado), lo pinta rojo ("error")
+          const tipoToast = response.status === 400 ? "warning" : "error";
+          
+          showToast(errorData.detail || "Correo o contraseña incorrectos.", tipoToast);
           return;
         }
- 
+
         const data = await response.json();
- 
-    // ✅ Cubre ambos casos: token o access_token
-const tokenValue = data.token || data.access_token;
+        const tokenValue = data.token || data.access_token;
 
-if (tokenValue) {
-    localStorage.setItem("token", tokenValue);
-} else {
-    showToast("Error: no se recibió token del servidor.", "error");
-    return;
-}
+        if (!tokenValue) {
+          showToast("Error: no se recibió token del servidor.", "error");
+          return;
+        }
 
-showToast("¡Bienvenido! Redirigiendo...", "success");
-setTimeout(() => {
-    window.location.href = "index3.html";
-}, 1500);
- 
+        localStorage.setItem("token", tokenValue);
+
+        const nombreDesdeCorreo = email.split('@')[0];
+        const nombreAlternativo = nombreDesdeCorreo.charAt(0).toUpperCase() + nombreDesdeCorreo.slice(1);
+        const usuarioNombre = data.nombre || data.name || nombreAlternativo;
+
+        localStorage.setItem("usuarioEmail", email);
+        localStorage.setItem("usuarioNombre", usuarioNombre);
+
+        const fotoPorDefecto = "https://cdn-icons-png.flaticon.com/512/149/149071.png";
+        const fotoEspecifica = localStorage.getItem(`${email}_foto`) || fotoPorDefecto;
+        localStorage.setItem("usuarioFotoActual", fotoEspecifica);
+
+        showToast(`¡Bienvenido, ${usuarioNombre}! Redirigiendo...`, "success", 2000);
+        
+        setTimeout(() => {
+            window.location.href = "index3.html";
+        }, 2000);
+
       } catch (error) {
         showToast("Hubo un error al conectar con el servidor.", "error");
         console.error(error);
       }
     });
- 
+
     /* =========================
        LÓGICA DE REGISTRO
     ========================= */
-    document.getElementById("registerBtn").addEventListener("click", async () => {
+    document.getElementById("registerBtn").addEventListener("click", async (e) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+
       const name            = document.getElementById("registerName").value.trim();
       const email           = document.getElementById("registerEmail").value.trim();
       const password        = document.getElementById("registerPassword").value.trim();
       const confirmPassword = document.getElementById("registerConfirmPassword").value.trim();
- 
-      // Validaciones
+
       if (!name || !email || !password || !confirmPassword) {
         showToast("Por favor, completa todos los campos.", "warning");
         return;
       }
- 
+
       if (!/\S+@\S+\.\S+/.test(email)) {
         showToast("Por favor ingresa un correo electrónico válido.", "error");
         return;
       }
- 
+
       if (password !== confirmPassword) {
         showToast("Las contraseñas no coinciden.", "error");
         return;
       }
- 
+
       try {
         const response = await fetch("http://127.0.0.1:8000/auth/register", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, email, password }),
+          body: JSON.stringify({ nombre: name, email, password }),
         });
- 
+
         if (!response.ok) {
           const errorData = await response.json();
-          showToast(errorData.message || "Error al registrar la cuenta.", "error");
+          showToast(errorData.detail || "Error al registrar la cuenta.", "error");
           return;
         }
- 
+
         showToast("¡Cuenta registrada exitosamente!", "success");
         setTimeout(() => {
           window.location.href = "index2.html";
         }, 1500);
- 
+
       } catch (error) {
         showToast("Hubo un error al conectar con el servidor.", "error");
         console.error(error);
